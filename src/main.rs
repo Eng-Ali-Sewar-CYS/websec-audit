@@ -98,12 +98,14 @@ fn main() {
     };
 
     let status = resp.status().as_u16();
-    let final_url = resp.url().as_str().to_string();
+    let response_url = resp.url().clone();
+    let final_url = response_url.to_string();
     let headers = resp.headers().clone();
     let body = resp.text().unwrap_or_default().to_lowercase();
 
     let mut report = Report::new();
-    audit_transport(&client, &url, &headers, &mut report);
+    // Assess the response actually received, including the effects of redirects.
+    audit_transport(&client, &response_url, &headers, &mut report);
     audit_headers(&headers, &mut report);
     audit_cookies(&headers, &mut report);
     audit_content(&body, &final_url, &mut report);
@@ -193,7 +195,26 @@ fn audit_transport(client: &Client, url: &Url, headers: &HeaderMap, report: &mut
         ));
     }
 
-    // HSTS
+    // Browsers ignore HSTS received over plain HTTP.
+    if !https {
+        let detail = if hget(headers, "strict-transport-security").is_some() {
+            "HSTS header received over HTTP and ignored by browsers"
+        } else {
+            "HSTS is only effective on HTTPS responses"
+        };
+        report.push(Finding::new(
+            "hsts",
+            "Strict-Transport-Security",
+            Status::Info,
+            0,
+            0,
+            detail.into(),
+            "Serve HTTPS before enabling HSTS.",
+        ));
+        return;
+    }
+
+    // HSTS on the final HTTPS response.
     match hget(headers, "strict-transport-security") {
         Some(v) => {
             let lower = v.to_lowercase();
@@ -227,9 +248,9 @@ fn audit_transport(client: &Client, url: &Url, headers: &HeaderMap, report: &mut
         None => report.push(Finding::new(
             "hsts",
             "Strict-Transport-Security",
-            if https { Status::Fail } else { Status::Info },
+            Status::Fail,
             0,
-            if https { 10 } else { 0 },
+            10,
             "HSTS header missing".into(),
             "Add: Strict-Transport-Security: max-age=31536000; includeSubDomains",
         )),

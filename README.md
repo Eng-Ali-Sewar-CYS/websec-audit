@@ -1,7 +1,7 @@
 # websec-audit
 
 [![CI](https://github.com/Eng-Ali-Sewar-CYS/websec-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/Eng-Ali-Sewar-CYS/websec-audit/actions)
-![Rust](https://img.shields.io/badge/rust-1.75%2B-orange)
+![Rust](https://img.shields.io/badge/rust-stable-orange)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 A single-binary HTTP security auditor written in Rust. It checks the headers, cookie flags, mixed content and clickjacking defences of a web page, scores them out of 100 and gives a grade from **A+** to **F** — with a concrete fix for every failing check.
@@ -137,8 +137,12 @@ websec-audit shop.example.com   # https:// is assumed, use the http:// prefix ex
 
 ## Tests
 
+Use the current stable Rust toolchain and Python 3 (the smoke tests use local fixtures only). OpenSSL is required to generate a temporary HTTPS test certificate.
+
 ```bash
-cargo test
+cargo test --locked
+cargo build --locked --release
+python3 tests/smoke.py target/release/websec-audit
 ```
 
 Covers grade boundaries and score normalisation.
